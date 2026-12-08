@@ -464,6 +464,7 @@ async function restoreTree() {
     // The tree follows from the stored request alone; it is asked for again, never reconstructed.
     const scheme = (await postJSON("build", JSON.stringify(stored.request))).data;
     if (isViewStateResetting()) return;
+    asked = stored.request;
     showTree(scheme, null);
     if (stored.paramSeed !== null) {
       const filled = (await postJSON("variant", JSON.stringify({ ...stored.request, param_seed: stored.paramSeed }))).data;

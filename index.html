@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Математические задачи и деревья связанных подзадач с точными ответами. Работает в браузере.">
+  <meta name="theme-color" content="#f7f9f8">
+  <title>Cooperative Math</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./composite.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+<main class="workspace">
+  <header class="heading">
+    <a class="brand" href="./" aria-label="Cooperative Math — начать заново"><span class="mark" aria-hidden="true">∑</span><h1>Cooperative Math</h1></a>
+    <div class="runtime-banner"><span class="runtime-dot" aria-hidden="true"></span><p id="runtime-status" role="status">Подготавливаем вычисления…</p><button id="runtime-retry" type="button" hidden>Повторить</button></div>
+  </header>
+  <nav class="demo-nav" role="tablist" aria-label="Тип задачи">
+    <button id="atomic-tab" type="button" role="tab" aria-controls="atomic-panel" aria-selected="true" data-view="atomic">Одна задача</button>
+    <button id="composite-tab" type="button" role="tab" aria-controls="composite-panel" aria-selected="false" tabindex="-1" data-view="composite">Дерево задач</button>
+  </nav>
+  <section id="atomic-panel" class="tab-panel" role="tabpanel" aria-labelledby="atomic-tab" tabindex="0">
+    <form id="atomic-generator" class="card controls">
+      <fieldset id="atomic-catalogue-controls" disabled>
+        <legend class="sr-only">Выбор задачи</legend>
+        <div class="filters">
+          <label>Раздел<select id="atomic-subject" required></select></label>
+          <label>Выборка<select id="atomic-split" required><option value="train">train</option><option value="test" selected>test</option></select></label>
+          <label>Задача<select id="atomic-problem-id" required></select></label>
+          <button id="atomic-generate-random" class="random-button" type="button">↻ Случайная задача</button>
+        </div>
+        <div class="action-row">
+          <div class="generation-actions"><button class="primary" id="atomic-generate" type="submit">Заполнить числа</button><button id="atomic-reset" type="button" disabled>Сбросить</button></div>
+          <div class="seed-controls"><label class="checkbox-option"><input id="atomic-seed-mode" type="checkbox"> Задать сид</label><label id="atomic-seed-setting" class="seed-setting" hidden><span class="sr-only">Сид</span><input id="atomic-seed" class="seed-input" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="Например, 42" autocomplete="off" required disabled></label></div>
+        </div>
+        <p class="muted catalogue-count" id="atomic-catalogue-count" aria-live="polite">Загружаем каталог…</p>
+      </fieldset>
+    </form>
+    <p id="atomic-status" class="status" role="status" hidden></p>
+    <article id="atomic-problem-card" class="card problem-card" aria-labelledby="atomic-problem-title" hidden>
+      <header class="section-heading"><div><p class="eyebrow" id="atomic-mode">Шаблон</p><h2 id="atomic-problem-title">Задача</h2></div><div class="copy-control"><button id="atomic-download" type="button" hidden>Скачать шаблон</button> <button id="atomic-copy" class="icon-button" type="button" title="Копировать условие" aria-label="Копировать условие"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button><output id="atomic-copy-status"></output></div></header>
+      <p id="atomic-placeholder" class="muted">Загружаем шаблон…</p>
+      <div id="atomic-params" class="parameter-chips" hidden></div>
+      <div id="atomic-problem-text" lang="en" class="problem-text" hidden></div>
+      <section class="answer" id="atomic-answer" aria-labelledby="atomic-answer-title"><h3 id="atomic-answer-title">Ответ</h3><div class="answer-value" id="atomic-answer-value">—</div></section>
+    </article>
+  </section>
+  <section id="composite-panel" class="tab-panel composite" role="tabpanel" aria-labelledby="composite-tab" tabindex="0" hidden>
+    <div class="composite-controls card">
+      <form id="composite-structure-form">
+        <fieldset id="composite-structure-controls">
+          <legend class="sr-only">Схема дерева</legend>
+          <div class="structure-fields"><label>Глубина<input id="composite-depth" type="number" min="2" max="12" step="1" value="3" required></label><label>Ширина<input id="composite-width" type="number" min="1" max="128" step="1" value="4" aria-describedby="composite-width-help" required></label><label>Выборка<select id="composite-split"><option value="train">train</option><option value="test">test</option></select></label><button id="composite-structure-random" type="submit">↻ Новая схема</button></div>
+          <div class="structure-options"><label class="checkbox-option"><input id="composite-reuse" type="checkbox"> Повторять задачи</label><div class="seed-controls"><label class="checkbox-option"><input id="composite-structure-seed-mode" type="checkbox"> Задать сид схемы</label><label id="composite-structure-seed-setting" class="seed-setting" hidden><span class="sr-only">Сид схемы</span><input id="composite-structure-seed" class="seed-input" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="Например, 42" autocomplete="off" required disabled></label></div></div>
+          <p id="composite-width-help" class="sr-only">Число задач в основании. Максимум 128.</p>
+        </fieldset>
+      </form>
+      <form id="composite-parameter-form">
+        <fieldset id="composite-parameter-controls" disabled><legend class="sr-only">Числа в схеме</legend><div class="action-row"><div class="parameter-actions"><button id="composite-parameter-random" class="primary" type="submit">Заполнить числа</button><button id="composite-reset-parameters" type="button" disabled>Сбросить</button></div><div class="seed-controls"><label class="checkbox-option"><input id="composite-parameter-seed-mode" type="checkbox"> Задать сид чисел</label><label id="composite-parameter-seed-setting" class="seed-setting" hidden><span class="sr-only">Сид чисел</span><input id="composite-parameter-seed" class="seed-input" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="Например, 1" autocomplete="off" required disabled></label></div></div></fieldset>
+      </form>
+    </div>
+    <p id="composite-status" class="status" role="status" hidden></p><p id="composite-width-notice" class="status warning" role="status" hidden></p><p id="composite-reuse-notice" class="status warning" role="status" hidden>Для этой схемы потребовались повторения задач.</p>
+    <div id="composite-parameter-hint" class="empty-canvas"><span class="empty-tree" aria-hidden="true">○<br>╱ ╲<br>○ &nbsp; ○</span><p>Постройте схему, затем заполните числа.</p></div>
+    <div id="composite-schema-results" class="composite-results" hidden>
+      <section class="card tree-card" aria-labelledby="composite-tree-heading">
+        <header class="section-heading"><div><p class="eyebrow" id="composite-mode">Шаблон</p><h2 id="composite-tree-heading">Дерево задач</h2></div><div id="composite-instance-result" class="root-result" hidden><span>Ответ</span><strong id="composite-root-answer">—</strong></div><p id="composite-schema-meta" class="metadata"></p><div class="copy-control"><button id="composite-download" type="button" hidden>Скачать шаблон</button> <button id="composite-copy-current" class="icon-button" type="button" title="Копировать условие" aria-label="Копировать условие"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button><output id="composite-current-copy-status" class="muted"></output></div></header>
+        <p id="composite-tree-help" class="sr-only">Ответы передаются снизу вверх. Нажмите на задачу, чтобы перейти к её условию.</p>
+        <div id="composite-tree-viewport" class="tree-viewport" tabindex="0" role="region" aria-labelledby="composite-tree-heading" aria-describedby="composite-tree-help"><svg id="composite-tree" role="img" aria-labelledby="composite-svg-title composite-svg-description"></svg></div>
+      </section>
+      <section aria-labelledby="composite-template-heading" class="tasks-section">
+        <header class="section-heading"><h2 id="composite-template-heading">Подзадачи</h2></header>
+        <div id="composite-public-template" lang="en" class="problem-text composite-text"></div>
+      </section>
+    </div>
+  </section>
+</main>
+</body>
+</html>

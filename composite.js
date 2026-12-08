@@ -224,21 +224,25 @@ function slotSpan(part) {
   span.dataset.parameter = part.key;
   return span;
 }
-// The statement as parts: plain text, and every slot ⟨…⟩ shown as its value once the tree is
-// filled, or as the symbolic expression of the template.
+// The statement as parts: plain text and the parameters in it — blue for the parameters of a leaf,
+// amber for the inputs an internal node receives from its children. In a template a slot shows its
+// symbolic expression; in a filled tree an internal node shows the value of its slots, and a leaf —
+// its values where they stand in the text.
 function statementParts(node) {
+  const statement = node.statement;
+  const role = node.children.length ? "internal" : "external";
+  const marks = node.spans?.length
+    ? node.spans.map((span) => ({ start: span.start, end: span.end, name: span.expression, value: span.value }))
+    : [...statement.matchAll(SLOT)].map((match, index) =>
+      ({ start: match.index, end: match.index + match[0].length, name: match[1], value: node.slots?.[index]?.value }));
   const parts = [];
-  let at = 0, index = 0;
-  for (const match of node.statement.matchAll(SLOT)) {
-    if (match.index > at) parts.push({ kind: "text", text: node.statement.slice(at, match.index) });
-    const item = node.slots?.[index];
-    const value = item?.value;
-    parts.push({ kind: "parameter", name: match[0], key: match[0], role: "internal",
-      text: value != null ? value : match[0], filled: value != null });
-    index++;
-    at = match.index + match[0].length;
+  let at = 0;
+  for (const mark of marks) {
+    if (mark.start > at) parts.push({ kind: "text", text: statement.slice(at, mark.start) });
+    parts.push({ kind: "parameter", key: mark.name, role, text: mark.value ?? mark.name, filled: mark.value != null });
+    at = mark.end;
   }
-  if (at < node.statement.length) parts.push({ kind: "text", text: node.statement.slice(at) });
+  if (at < statement.length) parts.push({ kind: "text", text: statement.slice(at) });
   return parts;
 }
 function renderStatement(target, node) {

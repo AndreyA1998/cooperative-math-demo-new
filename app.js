@@ -9,7 +9,7 @@ const splitSelect = byId("split");
 const seedInput = byId("seed");
 const seedMode = byId("seed-mode");
 const subjectNames = { algebra: "Алгебра", counting_and_probability: "Комбинаторика и вероятность", geometry: "Геометрия", intermediate_algebra: "Продвинутая алгебра", number_theory: "Теория чисел", prealgebra: "Начальная алгебра", precalculus: "Предварительный курс анализа" };
-const SLOT = /⟨[^⟨⟩]*⟩/g;
+const SLOT = /⟨([^⟨⟩]*)⟩/g;
 const DECIMAL_SEED = /^[0-9]{1,20}$/;
 const taskNumber = (id) => id.slice(id.lastIndexOf("/") + 1);
 const groups = new Map();
@@ -72,17 +72,26 @@ function updateURL(state) {
   url.search = new URLSearchParams(state.variant ? { id: activeId, seed: state.variant.seed } : { id: activeId });
   window.history.replaceState(null, "", url);
 }
-// The statement of the template: plain text with ⟨name⟩ slots shown as unfilled parameters.
-function templateSegments(statement) {
+// The statement as parts: plain text with the parameters of the task in blue — the symbolic
+// expression in a template, the value where it stands in the text of a filled task.
+function statementSegments(text, marks, filled) {
   const parts = [];
   let at = 0;
-  for (const match of statement.matchAll(SLOT)) {
-    if (match.index > at) parts.push({ kind: "text", text: statement.slice(at, match.index) });
-    parts.push({ kind: "parameter", name: match[0], key: match[0], text: match[0], role: "internal", filled: false });
-    at = match.index + match[0].length;
+  for (const mark of marks) {
+    if (mark.start > at) parts.push({ kind: "text", text: text.slice(at, mark.start) });
+    parts.push({ kind: "parameter", key: mark.name, role: "external",
+      text: filled ? text.slice(mark.start, mark.end) : mark.name, filled });
+    at = mark.end;
   }
-  if (at < statement.length) parts.push({ kind: "text", text: statement.slice(at) });
+  if (at < text.length) parts.push({ kind: "text", text: text.slice(at) });
   return parts;
+}
+function templateSegments(statement) {
+  return statementSegments(statement,
+    [...statement.matchAll(SLOT)].map((match) => ({ start: match.index, end: match.index + match[0].length, name: match[1] })), false);
+}
+function variantSegments(variant) {
+  return statementSegments(variant.problem, variant.spans ?? [], true);
 }
 function slotSpan(part) {
   const span = document.createElement("span");
@@ -129,7 +138,7 @@ function renderTask(state) {
   setSeedMode(state.seedMode ?? false);
   seedInput.value = state.seed ?? "";
   renderStatement(text, variant
-    ? [{ kind: "text", text: variant.problem }]
+    ? variantSegments(variant)
     : templateSegments(state.template.statement || state.template.problem_template));
   updateURL(state);
   persistTask();

@@ -1,8 +1,8 @@
 {
   "format": "math-demo-runtime-1",
   "source_commit": "f0cb6fbd98d7934e082de06ff2caeb1c8dcf9df6",
-  "sha256": "fd2a473018d37e9b05e72811f9525a6e6a8183a2058b4c9f4ac1f08cb40dcd30",
-  "bytes": 13086217,
+  "sha256": "d9fa3651eed74d49c422bc296748fdb22a5920b0e8c919dabe863b3b82b45551",
+  "bytes": 13087326,
   "files": {
     "composite_dataset/__init__.py": "5f6dd757ae9837a7c685fbbbcedca88674c55f42e2676ad9efb1cd1407f9ff52",
     "composite_dataset/data/task_ports.jsonl": "0a8af907182195e3921a0157da21901d683bc2cee84156c078366fc90addb256",
@@ -28,7 +28,7 @@
     "composite_dataset/tree/text.py": "b11ba0ba5b92b009e6988bca157e7faac5fb578e7df09d142483e5513006fb8b",
     "composite_dataset/tree/tracer.py": "fb1485a4477e64526f88f5ea8a71b3633708f9e04e8a65d79c5a53b579cdbfac",
     "math_demo/__init__.py": "88e7001551523f808d3b74b54bcc54ae9cd817a72be9f70ed8556370ac8af3d3",
-    "math_demo/api.py": "bfeea81e0937ef1aac37f5180c5b2a597dd7da123525522a2f3a972066067c1b",
+    "math_demo/api.py": "a11f912f77928400561789f48eaaa3796058b696ade487965a9f44e8500b3745",
     "sourse_dataset/test/problems.jsonl": "c182a4ca3572c11a4badcc1f40d925e4c39fae6e7a8d293b1a1fc5262eb0af2c",
     "sourse_dataset/tools/LICENSE.MATH": "8f6401fb0b1fbfcac17aac8d61e4e1b0d2de9aa190d8aa655fedc5fd783b2ace",
     "sourse_dataset/tools/source.lock.json": "9e1aecee236688e6a110c9ec5fbd990b708a1be1d65e002a01ab7c944c770d12",

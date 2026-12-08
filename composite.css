@@ -43,6 +43,10 @@
 .slot-external { color: #3869a9; background: #f1f6ff; border-color: #c8d8ef; }
 .slot-internal { color: #946b2e; background: #fff8e9; border-color: #ecdab4; }
 .slot-filled { font-weight: 600; }
+/* In a statement a parameter is a thin box in the color of its role, as the previous demo draws it. */
+.problem-text .parameter-slot { padding: 0 .3em; border-radius: 0; background: none; border-color: currentColor; font: inherit; }
+.problem-text .parameter-slot.slot-external { color: #2463b3; }
+.problem-text .parameter-slot.slot-internal { color: #945512; }
 /* A value of thousands of digits shows its first two lines and scrolls; nothing is cut from the page. */
 .flow-item .parameter-slot, .input-chip .parameter-slot { max-height: 3.2em; overflow: auto; }
 .subproblem-statement { padding: 18px 0 23px; white-space: pre-wrap; line-height: 1.85; overflow-wrap: anywhere; }

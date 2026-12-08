@@ -37,7 +37,13 @@ DECIMAL_SEED = re.compile(r"[0-9]{1,20}")
 PROBLEM_ID = re.compile(r"[a-z_]{1,32}/(?:train|test)/[0-9]{1,9}")
 MAX_SEED = 2**64 - 1
 SEPARATOR = "\n\n"                # between the blocks of the text, as the renderer of the dataset joins them
+SLOT_OPEN, SLOT_CLOSE = "⟨", "⟩"  # a slot of a template, as the dataset prints it
 SLOT_TEXT = re.compile(r"⟨([^⟨⟩]*)⟩")
+
+
+def _units(text):
+    """The length of a text in UTF-16 units, as JavaScript reads strings."""
+    return len(text.encode("utf-16-le")) // 2
 
 
 class RequestError(ValueError):
@@ -75,21 +81,82 @@ def _request(path, fields):
     return config, seed, param_seed
 
 
+def _traced(task_id, parameters, native):
+    """The places of the parameters in the statement of one row as the tracer finds them, following
+    the family code to every number it prints: ``[(start, end, expression, text)]`` over ``native``.
+    ``None`` when the tracer does not print this row."""
+    try:
+        trace = tracer.trace_problem(task_id, parameters, perturb=False)
+    except Exception:
+        return None
+    if trace.error is not None or not trace.text or tracer.fill(trace) != native:
+        return None
+    places, shift = [], 0
+    for slot in trace.slots:
+        places.append((slot.start + shift, slot.start + shift + len(slot.native), slot.expression, slot.native))
+        shift += len(slot.native) - (slot.end - slot.start)
+    return places
+
+
+def _by_occurrence(task_id, parameters, native):
+    """The same for a task whose family code the tracer does not follow: every occurrence of the
+    canonical string of a parameter as a separate number. The occurrences of a parameter are kept
+    only when a change of its value rewrites the statement in them and nowhere else."""
+    domains = _native.describe(task_id)["parameters"]
+    row = {name: exact(value) for name, value in parameters.items()}
+    own, taken = {}, []
+    for name, value in row.items():
+        own[name] = tracer._occurrences(native, canonical(value), taken)
+        taken.extend(own[name])
+    found = []
+    for name, value in row.items():
+        if not own[name] or _moves_only_own(task_id, domains[name], row, name, native, own[name]):
+            found.extend((first, last, name, native[first:last]) for first, last in own[name])
+    return sorted(found)
+
+
+def _moves_only_own(task_id, domain, row, name, native, own):
+    """Whether other values of one parameter change the statement in its occurrences and nowhere
+    else. True when the domain offers no other value."""
+    for alternative in tracer._alternatives(domain, row[name], tracer.BRANCH_CHECKS):
+        literal, expected, at = canonical(alternative), [], 0
+        for first, last in own:
+            expected.extend([native[at:first], literal])
+            at = last
+        expected.append(native[at:])
+        changed = dict(row)
+        changed[name] = alternative
+        try:
+            other = _native.instantiate(task_id, changed)["problem"]
+        except Exception:
+            return False
+        if other != "".join(expected):
+            return False
+    return True
+
+
+def _places(task_id, parameters, native):
+    """The places of the parameters in the statement of one row by the first path that finds them;
+    ``None`` when neither path does."""
+    return _traced(task_id, parameters, native) or _by_occurrence(task_id, parameters, native)
+
+
 @lru_cache(maxsize=8192)
 def _symbolic(task_id):
-    """The statement of one task as a template: printed on the row of its own base instance, with
-    the dependent numbers standing in slots. ``None`` when neither path of the tracer prints it."""
+    """The statement of one task as a template, on the row of its own base instance: with the
+    dependent numbers standing in slots, or plain when no path finds their places."""
     try:
         row = dict(_native.describe(task_id)["base"])
-        trace = tracer.trace_problem(task_id, row, perturb=False)
-        if trace.error is None and trace.text:
-            return {"statement": trace.text, "slots": tuple(slot.expression for slot in trace.slots)}
-        fallback = tracer.fallback_problem(task_id, row)
-        if fallback.error is None and fallback.text:
-            return {"statement": fallback.text, "slots": tuple(slot.expression for slot in fallback.slots)}
+        native = _native.instantiate(task_id, dict(row))["problem"]
+        places = _places(task_id, row, native) or ()
     except Exception:
-        pass
-    return None
+        return None
+    parts, at = [], 0
+    for start, end, expression, _ in places:
+        parts.extend([native[at:start], SLOT_OPEN + expression + SLOT_CLOSE])
+        at = end
+    parts.append(native[at:])
+    return {"statement": "".join(parts), "slots": tuple(expression for _, _, expression, _ in places)}
 
 
 def _scheme(tree, index, solution=None):
@@ -154,6 +221,23 @@ def _slot_values(text, inputs):
     return out
 
 
+def _filled_spans(task_id, parameters, native):
+    """Where the values of the parameters stand in the filled statement of a task on one row:
+    ``[{start, end, expression, value}]`` over ``native``.  The offsets count UTF-16 units, as
+    JavaScript reads strings.  Empty when no path finds the places on this row."""
+    try:
+        places = _places(task_id, parameters, native) or ()
+    except Exception:
+        return []
+    spans, units, at = [], 0, 0
+    for start, end, expression, value in places:
+        units += _units(native[at:start])
+        spans.append({"start": units, "end": units + _units(value), "expression": expression, "value": value})
+        units += _units(value)
+        at = end
+    return spans
+
+
 def composite_response(path, fields):
     """Handle already decoded fields; the keys of a request are checked strictly."""
     config, seed, param_seed = _request(path, fields)
@@ -186,13 +270,15 @@ def composite_response(path, fields):
 
     solution = solve_tree(tree, index, timeout_ms=config.policy.node_timeout_ms)
     statement = render_statement(tree, solution, index, config.policy)
-    printed = _statements(statement)
+    texts = _statements(statement)
     full = _scheme(tree, index, solution)
     nodes = []
     for node in full["nodes"]:
-        item = printed[node["id"]]
+        item = texts[node["id"]]
+        # An internal node shows the value of every slot; a leaf — the places of its parameters.
         slots = _slot_values(item["statement"], solution.values[node["id"]]["inputs"]) if node["children"] else []
-        nodes.append(dict(node, **item, slots=slots))
+        spans = [] if node["children"] else _filled_spans(node["task_id"], node["parameters"], item["statement"])
+        nodes.append(dict(node, **item, slots=slots, spans=spans))
     return dict(full, nodes=nodes, seed=str(seed), param_seed=str(param_seed), text=statement.text,
                 answer=solution.answer)
 
@@ -229,7 +315,8 @@ def _atomic_response(path, fields):
     seed = _seed(parsed["seed"][0]) if "seed" in parsed else randbits(64)
     variant = _native.generate(task_id, seed)
     return {"id": task_id, "seed": str(seed), "problem": variant["problem"], "answer": variant["answer"],
-            "parameters": {name: canonical(exact(value)) for name, value in variant["parameters"].items()}}
+            "parameters": {name: canonical(exact(value)) for name, value in variant["parameters"].items()},
+            "spans": _filled_spans(task_id, variant["parameters"], variant["problem"])}
 
 
 def _serialized(status, payload):
